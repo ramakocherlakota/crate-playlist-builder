@@ -257,6 +257,8 @@ aside h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem
 .check input { margin-top: 3px; accent-color: var(--accent); }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btns button { flex: 1 1 auto; }
+.after-run { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+.after-run p { margin: 0; }
 /* iPhone/iPad-only wording (sending the script to the Mac). */
 body:not([data-ios]) .ios-only { display: none !important; }
 .status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
@@ -459,9 +461,12 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
         <p class="muted small"><span class="not-ios">Paste it into <strong>Script Editor</strong> (Applications → Utilities) and press <strong>Run</strong>.</span><span class="ios-only">Send it to your Mac (AirDrop), double-click it there, and press <strong>Run</strong>.</span></p>
         <label class="check"><input type="checkbox" id="exportAfter" checked> <span>Then save an updated <code>Library.xml</code> to iCloud Drive › Crate</span></label>
         <details id="scriptBox"><summary>Show the script</summary><textarea id="scriptOut" readonly aria-label="AppleScript"></textarea></details>
+        <div class="after-run">
+          <p class="muted small"><strong>After the script has run,</strong> mark these changes as applied so Crate stops showing them as pending (loading the <code>Library.xml</code> the script saves does the same).</p>
+          <div class="btns"><button type="button" id="appliedBtn">Mark as applied</button></div>
+        </div>
       </div>
     </div>
-    <div class="drawer-foot apple-only">Applied it another way? <button type="button" class="link" id="appliedBtn" title="After you've run or sent this script, start counting changes from here">Mark as applied</button></div>
   </section>
 </div>
 
@@ -1406,6 +1411,7 @@ end exportLibrary
     if (msg) statusTimer = setTimeout(() => { $("status").textContent = ""; }, 8000);
   };
   $("copyBtn").addEventListener("click", () => {
+    $("appliedBtn").classList.add("primary");
     const text = buildScript();
     const fallback = () => { const d = $("scriptBox"); d.open = true; const ta = $("scriptOut"); ta.focus(); ta.select(); status("Copying was blocked here. The script is selected below: press ⌘C."); };
     try {
@@ -1418,6 +1424,7 @@ end exportLibrary
   $("saveBtn").textContent = "Download script";
   $("saveBtn").hidden = false;
   $("saveBtn").addEventListener("click", () => {
+    $("appliedBtn").classList.add("primary");
     const file = scriptFile();
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
@@ -1443,13 +1450,14 @@ end exportLibrary
     }
   } catch (e) {}
   $("shareBtn").addEventListener("click", async () => {
+    $("appliedBtn").classList.add("primary");
     try { await navigator.share({ files: [scriptFile()], title: "Playlist changes" }); status("Sent. Once it's on your Mac, double-click it and press Run. Then tap Mark as applied here."); }
     catch (e) { if (e && e.name !== "AbortError") status("Sharing didn't work here. Use Download script instead."); }
   });
   $("appliedBtn").addEventListener("click", () => {
     const b = $("appliedBtn");
     if (!b.dataset.confirm) {
-      b.dataset.confirm = "1"; b.textContent = "Clear these changes?";
+      b.dataset.confirm = "1"; b.textContent = "Tap again: the script has run";
       setTimeout(() => { delete b.dataset.confirm; b.textContent = "Mark as applied"; }, 4000);
       return;
     }
@@ -1459,7 +1467,8 @@ end exportLibrary
     for (const d of drafts) if (changed(d)) {
       d.orig = new Set(d.ids); d.origName = d.name.trim() || "Untitled"; d.origAt = Date.now();
     }
-    refresh();
+    b.classList.remove("primary");
+    refresh(); closePanel("review");
     status(`Marked ${n} playlist${n === 1 ? "" : "s"} as applied. New edits will start from here.`);
   });
   $("plName").addEventListener("input", () => { checkpoint(`rename “${drafts[active].name.trim() || "Untitled"}”`, "rename:" + active); drafts[active].name = $("plName").value; refresh(); });
@@ -1688,7 +1697,7 @@ end exportLibrary
     // The sample-songs banner no longer applies once a real library is in (other notices stay).
     if (sampleBannerShown || !opts.restored) { $("banner").hidden = true; sampleBannerShown = false; }
     status(opts.restored ? "" : `Loaded ${fileSongs.toLocaleString()} songs and ${lib.playlists.length} playlist${lib.playlists.length === 1 ? "" : "s"}.`);
-    const switchNote = switched.length ? `${switched.map(n => `“${n}”`).join(", ")} ${switched.length === 1 ? "is" : "are"} now in the library file, so Crate switched to ${switched.length === 1 ? "that copy" : "those copies"} (no longer hand-added).` : "";
+    const switchNote = switched.length ? `${switched.join(", ")} ${switched.length === 1 ? "is" : "are"} now in the library file, so Crate switched to ${switched.length === 1 ? "that copy" : "those copies"} (no longer hand-added).` : "";
     libraryName = fileName;
     if (!opts.restored) saveLibrary();
     // Saved edits are merged onto the newly loaded playlists (see restoreDrafts), so only your own
@@ -1767,13 +1776,31 @@ end exportLibrary
   const saveExtras = () => store.set("extras", extras);
   const extraTrack = e => ({ id: e.pid, pid: e.pid, name: e.name, artist: e.artist, albumArtist: e.albumArtist || "", album: e.album,
     sortAlbumArtist: "", sortArtist: "", sortAlbum: "", year: e.year || 0, disc: e.disc || 1, num: e.num || 0, ms: e.ms || 0, added: "", cloud: "", extra: true });
+  // The real copy can differ slightly from the catalog's details (a live album's artist or title, say), so after an
+  // exact match this tries the same looser ones as the Mac script's findHandSong, always keeping the title.
+  function findRealCopy(e, tracks) {
+    const lc = x => (x || "").toLowerCase().trim();
+    const name = lc(e.name), artist = lc(e.artist), album = lc(e.album), bName = lc(baseName(e.name)), bAlbum = lc(baseName(e.album));
+    const tries = [
+      t => lc(t.name) === name && lc(t.artist) === artist && lc(t.album) === album,
+      t => lc(t.name) === name && lc(t.album) === album,
+      t => lc(t.name) === name && lc(t.artist) === artist,
+      t => lc(t.name).includes(bName) && lc(t.album).includes(bAlbum),
+      t => lc(t.name).includes(bName) && lc(t.artist) === artist,
+    ];
+    for (let i = 0; i < tries.length; i++) { const t = tracks.find(tries[i]); if (t) return { t, exact: i === 0 }; }
+    return null;
+  }
   function mergeExtras(lib) {
     lib.tracks = lib.tracks.filter(t => !t.extra);
-    const real = new Map(lib.tracks.map(t => [songKey(t.name, t.artist, t.album), t]));
     const keep = [], switched = [];
     for (const e of extras) {
-      const t = real.get(songKey(e.name, e.artist, e.album));
-      if (t) { extraAlias.set(e.pid, t.pid); switched.push(t.name); }
+      const hit = findRealCopy(e, lib.tracks);
+      if (hit) {
+        extraAlias.set(e.pid, hit.t.pid);
+        const t = hit.t;
+        switched.push(hit.exact ? `“${t.name}”` : `“${e.name}” (as “${t.name}” by ${t.artist}, ${t.album})`);
+      }
       else { keep.push(e); lib.tracks.push(extraTrack(e)); }
     }
     if (switched.length) { extras = keep; saveExtras(); }

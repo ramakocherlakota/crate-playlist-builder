@@ -29,7 +29,7 @@ Hand-added songs are kept separately from the library, under the IndexedDB key `
 
 When the script can't find a song, its closing dialog names it, with the artist and album it looked for, under the playlist it was meant for.
 
-When a loaded library file has a song with the same title, artist and album (ignoring capitals), Crate switches to that copy, moves your ticks over and drops the hand-added one. The **Add a song** panel lists hand-added songs, each with a **Remove** button.
+When a loaded library file has the song, Crate switches to that copy, moves your ticks over and drops the hand-added one. It finds the real copy the same way the script does (exact match first, then the looser ones), and says which song it switched to when the details differed. The **Add a song** panel lists hand-added songs, each with a **Remove** button.
 
 To use Crate like an app on the phone, use Safari's Share → **Add to Home Screen**: the page supplies the icon and the name "Crate". It deliberately doesn't run as a full-screen web app, because that would have its own storage, separate from Safari's.
 
@@ -47,7 +47,7 @@ Anything already done is skipped, so scripts made on different devices can be ru
 - Loading a newer library keeps your unapplied edits on top of any changes made elsewhere.
 - **Review & apply** lists exactly which songs each playlist will gain or lose, with a per-song Undo.
 - The tree's **Changes** filter highlights those songs in place.
-- After exporting a script, **Mark as applied** resets the change counts, so the next script only carries newer edits.
+- After the script has run, **Mark as applied** (in the Mac card, under the script buttons; it becomes the highlighted button once you've copied, downloaded or shared the script) resets the change counts, so the next script only carries newer edits. Loading the `Library.xml` the script saves does the same.
 
 ### One live tab
 
