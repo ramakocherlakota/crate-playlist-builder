@@ -1159,11 +1159,15 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
 
   // ---------- AppleScript ----------
   // Hand-added songs have no persistent ID yet, so the script finds those by title, artist and album instead.
-  function orderedPids(set) { const out = []; for (const a of artists) for (const id of a.ids) if (set.has(id) && !trackById.get(id).extra) out.push(trackById.get(id).pid); return out; }
+  function orderedTracks(set, extra) { const out = []; for (const a of artists) for (const id of a.ids) { const t = trackById.get(id); if (set.has(id) && !!t.extra === extra) out.push(t); } return out; }
+  function orderedPids(set) { return orderedTracks(set, false).map(t => t.pid); }
+  // How the script names a song it couldn't find.
+  const songLabel = t => `“${t.name}” by ${t.artist || "unknown artist"}${t.album ? ` (${t.album})` : ""}`;
+  const asList = items => "{" + items.join(", ") + "}";
+  // Title or album without a trailing "(Live)", "[Remastered]" or " - Single", for the script's looser second look.
+  const baseName = s => (s || "").replace(/\s*[([][^)\]]*[)\]]\s*$/, "").replace(/\s+-\s+[^-]+$/, "").trim() || (s || "");
   function orderedHandSongs(set) {
-    const out = [];
-    for (const a of artists) for (const id of a.ids) { const t = trackById.get(id); if (set.has(id) && t.extra) out.push(`{${asString(t.name)}, ${asString(t.artist)}, ${asString(t.album)}}`); }
-    return "{" + out.join(", ") + "}";
+    return asList(orderedTracks(set, true).map(t => `{${[t.name, t.artist, t.album, baseName(t.name), baseName(t.album), songLabel(t)].map(asString).join(", ")}}`));
   }
   function asString(s) { return '"' + s.replace(/\\/g, "\\\\").replace(/"/g, '\\"') + '"'; }
   // The script applies changes rather than rebuilding: it adds ticked songs at the end and removes unticked
@@ -1174,7 +1178,7 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
       const name = d.name.trim() || "Untitled";
       const adds = d.orig ? new Set([...d.ids].filter(id => !d.orig.has(id))) : d.ids;
       const removes = d.orig ? new Set([...d.orig].filter(id => !d.ids.has(id))) : new Set();
-      return `set end of report to applyChanges(${asString(d.origPid || "")}, ${asString(d.orig ? d.origName : name)}, ${asString(name)}, "${orderedPids(adds).join(",")}", "${orderedPids(removes).join(",")}", ${orderedHandSongs(adds)}, ${orderedHandSongs(removes)})`;
+      return `set end of report to applyChanges(${asString(d.origPid || "")}, ${asString(d.orig ? d.origName : name)}, ${asString(name)}, "${orderedPids(adds).join(",")}", ${asList(orderedTracks(adds, false).map(t => asString(songLabel(t))))}, "${orderedPids(removes).join(",")}", ${orderedHandSongs(adds)}, ${orderedHandSongs(removes)})`;
     }).join("\n");
     return `-- Made with Crate Playlist Builder: changes to ${list.length} playlist${list.length === 1 ? "" : "s"}
 on splitIDs(t)
@@ -1185,14 +1189,41 @@ on splitIDs(t)
 	return out
 end splitIDs
 
-on applyChanges(plID, findName, newName, addText, removeText, addSongs, removeSongs)
+-- Songs added by hand in Crate (not yet in its library file) have no persistent ID, so they're looked up by
+-- title, artist and album from Apple's catalog. Your copy can differ slightly (a live album's artist or title, say),
+-- so if the exact match fails it tries looser ones, keeping the title, and reports which song it settled on.
+on findHandSong(songInfo)
+	set {songTitle, songArtist, songAlbum, baseTitle, baseAlbum, songLabel} to songInfo
+	tell application "Music"
+		set lib to library playlist 1
+		set found to (every track of lib whose name is songTitle and artist is songArtist and album is songAlbum)
+		if found is not {} then return {item 1 of found, ""}
+		set found to (every track of lib whose name is songTitle and album is songAlbum)
+		if found is {} then set found to (every track of lib whose name is songTitle and artist is songArtist)
+		if found is {} then set found to (every track of lib whose name contains baseTitle and album contains baseAlbum)
+		if found is {} then set found to (every track of lib whose name contains baseTitle and artist is songArtist)
+		if found is {} then return {missing value, ""}
+		set t to item 1 of found
+		return {t, "“" & (name of t) & "” by " & (artist of t) & " (" & (album of t) & ")"}
+	end tell
+end findHandSong
+
+on joinList(theList, sep)
+	set AppleScript's text item delimiters to sep
+	set out to theList as text
+	set AppleScript's text item delimiters to ""
+	return out
+end joinList
+
+on applyChanges(plID, findName, newName, addText, addLabels, removeText, addSongs, removeSongs)
 	-- Counter names are prefixed so they can't collide with Music's own terms
 	-- (e.g. "removed" is one of Music's cloud status values).
 	set addIDs to splitIDs(addText)
 	set removeIDs to splitIDs(removeText)
 	set nAdded to 0
 	set nRemoved to 0
-	set nMissing to 0
+	set notFound to {}
+	set looseMatches to {}
 	set didRename to false
 	tell application "Music"
 		with timeout of 3600 seconds
@@ -1214,40 +1245,46 @@ on applyChanges(plID, findName, newName, addText, removeText, addSongs, removeSo
 					set nRemoved to nRemoved + 1
 				end if
 			end repeat
-			repeat with trackID in addIDs
-				if (count of (every track of pl whose persistent ID is (contents of trackID))) is 0 then
+			repeat with i from 1 to count of addIDs
+				set trackID to item i of addIDs
+				if (count of (every track of pl whose persistent ID is trackID)) is 0 then
 					try
-						duplicate (first track of library playlist 1 whose persistent ID is (contents of trackID)) to pl
+						duplicate (first track of library playlist 1 whose persistent ID is trackID) to pl
 						set nAdded to nAdded + 1
 					on error
-						set nMissing to nMissing + 1
+						set end of notFound to item i of addLabels
 					end try
 				end if
 			end repeat
-			-- Songs added by hand in Crate (not yet in its library file): found by title, artist and album.
 			repeat with songInfo in removeSongs
-				set {songTitle, songArtist, songAlbum} to contents of songInfo
-				if (count of (every track of pl whose name is songTitle and artist is songArtist and album is songAlbum)) > 0 then
-					delete (every track of pl whose name is songTitle and artist is songArtist and album is songAlbum)
-					set nRemoved to nRemoved + 1
+				set {t, looseNote} to my findHandSong(contents of songInfo)
+				if t is not missing value then
+					set tID to persistent ID of t
+					if (count of (every track of pl whose persistent ID is tID)) > 0 then
+						delete (every track of pl whose persistent ID is tID)
+						set nRemoved to nRemoved + 1
+					end if
 				end if
 			end repeat
 			repeat with songInfo in addSongs
-				set {songTitle, songArtist, songAlbum} to contents of songInfo
-				if (count of (every track of pl whose name is songTitle and artist is songArtist and album is songAlbum)) is 0 then
-					try
-						duplicate (first track of library playlist 1 whose name is songTitle and artist is songArtist and album is songAlbum) to pl
+				set {t, looseNote} to my findHandSong(contents of songInfo)
+				if t is missing value then
+					set end of notFound to item 6 of (contents of songInfo)
+				else
+					set tID to persistent ID of t
+					if (count of (every track of pl whose persistent ID is tID)) is 0 then
+						duplicate t to pl
 						set nAdded to nAdded + 1
-					on error
-						set nMissing to nMissing + 1
-					end try
+						if looseNote is not "" then set end of looseMatches to (item 6 of (contents of songInfo)) & " → used " & looseNote
+					end if
 				end if
 			end repeat
 		end timeout
 	end tell
 	set msg to newName & ": added " & nAdded & ", removed " & nRemoved
 	if didRename then set msg to msg & ", renamed"
-	if nMissing > 0 then set msg to msg & " (" & nMissing & " not found in your library)"
+	if notFound is not {} then set msg to msg & return & "   Not found in your Music library (check the title, artist and album there): " & joinList(notFound, "; ")
+	if looseMatches is not {} then set msg to msg & return & "   Close match, please check: " & joinList(looseMatches, "; ")
 	return msg
 end applyChanges
 

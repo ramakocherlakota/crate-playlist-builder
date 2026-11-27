@@ -25,7 +25,9 @@ On a phone the playlist list and the playlist being edited are separate screens 
 
 A song bought or added after the export (say, bought on the phone) can be added by hand. Use **Add a song that isn't here…** in the library menu, or the link that appears when a search finds nothing. It searches Apple's catalog through the iTunes Search API, the same lookup the previews use (via the site's `/search`; see Hosting), or takes a typed title, artist and album. The song goes into the tree marked **hand-added** (✎ on a phone) and is ticked in the open playlist.
 
-Hand-added songs are kept separately from the library, under the IndexedDB key `extras`, with a made-up persistent ID (`itunes:<trackId>` or `hand:<random>`), so they survive loading a new library file. Because they have no real persistent ID, the Mac script finds them by title, artist and album instead (`addSongs` / `removeSongs` in `applyChanges`).
+Hand-added songs are kept separately from the library, under the IndexedDB key `extras`, with a made-up persistent ID (`itunes:<trackId>` or `hand:<random>`), so they survive loading a new library file. Because they have no real persistent ID, the Mac script finds them by title, artist and album instead (`addSongs` / `removeSongs` in `applyChanges`, via `findHandSong`). The catalog's details can differ slightly from your copy (a live album's artist or title, say), so if the exact match fails the script tries looser ones that keep the title (title and album; title and artist; then the title and album without a trailing "(Live)" or " - Single"). It reports any song it settled on that way as a close match to check.
+
+When the script can't find a song, its closing dialog names it, with the artist and album it looked for, under the playlist it was meant for.
 
 When a loaded library file has a song with the same title, artist and album (ignoring capitals), Crate switches to that copy, moves your ticks over and drops the hand-added one. The **Add a song** panel lists hand-added songs, each with a **Remove** button.
 
