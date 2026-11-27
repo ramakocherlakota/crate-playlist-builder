@@ -257,7 +257,7 @@ aside h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem
 .check input { margin-top: 3px; accent-color: var(--accent); }
 .btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .btns button { flex: 1 1 auto; }
-/* The Shortcuts path is for iPhone and iPad; on a Mac the script does more (exact matching, removals, renames). */
+/* iPhone/iPad-only wording (sending the script to the Mac). */
 body:not([data-ios]) .ios-only { display: none !important; }
 .status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
 .drafts { display: flex; flex-direction: column; gap: 6px; }
@@ -418,7 +418,7 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
       <ul class="add-list" id="addResults"></ul>
       <details id="addManual">
         <summary>Not in Apple's catalog? Enter it yourself</summary>
-        <p class="muted small">Type it exactly as the Music app shows it: the Mac script and the shortcut look for this title, artist and album (ignoring capitals).</p>
+        <p class="muted small">Type it exactly as the Music app shows it: the Mac script looks for this title, artist and album (ignoring capitals).</p>
         <form class="add-form" id="manualForm">
           <label>Title <input id="manTitle" required autocomplete="off"></label>
           <label>Artist <input id="manArtist" required autocomplete="off"></label>
@@ -453,14 +453,8 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
       <div class="changes" id="changesList"></div>
 
 
-      <div class="card apple-only ios-only hl">
-        <h3>On this iPhone</h3>
-        <div class="btns"><button type="button" class="primary" id="shortcutBtn" disabled>Add with Shortcuts</button></div>
-        <p class="hint" id="shortcutHint"></p>
-      </div>
-
       <div class="card apple-only mac-card">
-        <h3><span class="not-ios">Apply in Music on this Mac</span><span class="ios-only">With your Mac (removals, renames, or everything)</span></h3>
+        <h3><span class="not-ios">Apply in Music on this Mac</span><span class="ios-only">Apply in Music on your Mac</span></h3>
         <div class="btns"><button class="primary" type="button" id="copyBtn">Copy script</button><button type="button" id="saveBtn" hidden>Save as .txt</button><button type="button" id="shareBtn" hidden>Share script</button></div>
         <p class="muted small"><span class="not-ios">Paste it into <strong>Script Editor</strong> (Applications → Utilities) and press <strong>Run</strong>.</span><span class="ios-only">Send it to your Mac (AirDrop), double-click it there, and press <strong>Run</strong>.</span></p>
         <label class="check"><input type="checkbox" id="exportAfter" checked> <span>Then save an updated <code>Library.xml</code> to iCloud Drive › Crate</span></label>
@@ -508,27 +502,6 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
         <li>Allow it to control Music if macOS asks. The script only adds the songs you ticked (at the end) and removes the ones you unticked, so it's safe to run scripts from several devices, or the same one twice.</li>
         <li>On a phone: <strong>Share script</strong> → AirDrop to your Mac, then <strong>Mark as applied</strong> so the next script only has newer changes.</li>
       </ol>
-      <details class="apple-only ios-only setup" id="shortcutSetup">
-        <summary>Set up the Crate shortcut (once)</summary>
-        <p><strong>Add with Shortcuts</strong> adds songs to your changed playlists (creating new ones) right on this device, without the Mac. With Sync Library on, the change reaches your other devices. It does the additions for every playlist with changes; any removals or renames stay pending for the Mac script, or doing by hand in Music.</p>
-        <p><a href="https://www.icloud.com/shortcuts/b9d2449743374c15b76de3f6917d53dc"><strong>Get the shortcut from iCloud</strong></a> and tap <strong>Add Shortcut</strong> (delete any older Crate Add Songs first). Or <a href="shortcut-setup.html">open the setup guide</a> to import the file with your Mac, or build it yourself; the short version is below.</p>
-        <p>In the Shortcuts app, tap <strong>+</strong> and name the new shortcut exactly <code>Crate Add Songs</code>. Then add these actions in order (tap a blue field to pick a variable):</p>
-        <ol>
-          <li><strong>Get Dictionary from Input</strong>, input: <em>Shortcut Input</em>. Version check: <strong>Get Dictionary Value</strong> <code>need_v5</code>; <strong>If</strong> it <em>has any value</em>: <strong>Text</strong> <code>v4 outdated</code>, <strong>Stop and Output</strong> it. <strong>End If</strong>. Then <strong>Get Dictionary Value</strong>: Value for <code>songs</code> in <em>Dictionary</em>.</li>
-          <li><strong>Repeat with Each</strong> item in that value. Inside the repeat:
-            <ol>
-              <li><strong>Get Dictionary Value</strong> <code>playlist</code> in <em>Repeat Item</em> → <strong>Set Variable</strong> <code>Playlist Name</code>.</li>
-              <li><strong>Get Dictionary Value</strong> <code>create</code> in <em>Repeat Item</em>. <strong>If</strong> it <em>has any value</em>: <strong>Create Playlist</strong> named <em>Playlist Name</em>, then <strong>Wait</strong> 3 seconds. <strong>End If</strong>.</li>
-              <li><strong>Get Dictionary Value</strong> <code>title</code>, <code>artist</code>, <code>album</code> in <em>Repeat Item</em> → <strong>Set Variable</strong> <code>Title</code>, <code>Artist</code>, <code>Album</code>.</li>
-              <li><strong>Find Music</strong> where <em>Title</em> is <code>Title</code>, <em>Artist</em> is <code>Artist</code> and <em>Album</em> is <code>Album</code>; <strong>Limit</strong> 1 → <strong>Set Variable</strong> <code>Song</code>.</li>
-              <li><strong>If</strong> <em>Song</em> <em>does not have any value</em> (a second try ignoring capitals): <strong>Text</strong> <em>Artist</em>|<em>Album</em> → <strong>Change Case</strong> lowercase → <strong>Set Variable</strong> <code>Key</code>; <strong>Find Music</strong> where <em>Title</em> is <code>Title</code>; <strong>Repeat with Each</strong>: <strong>Get Details of Music</strong> Artist and Album of <em>Repeat Item 2</em>, <strong>Text</strong> Artist|Album, <strong>Change Case</strong> lowercase, <strong>If</strong> it <em>is</em> <code>Key</code>: <strong>Set Variable</strong> <code>Song</code> to <em>Repeat Item 2</em>. <strong>End Repeat</strong>. <strong>End If</strong>.</li>
-              <li><strong>If</strong> <em>Song</em> <em>has any value</em>: <strong>Add to Playlist</strong>, adding <em>Song</em> to <em>Playlist Name</em>. <strong>Otherwise</strong>: <strong>Get Dictionary Value</strong> <code>index</code> in <em>Repeat Item</em>, then <strong>Add to Variable</strong> <code>Missing</code>. <strong>End If</strong>.</li>
-            </ol>
-          </li>
-          <li>After <strong>End Repeat</strong>: <strong>Combine Text</strong> <em>Missing</em> with <strong>Custom</strong> separator <code>,</code>; <strong>Text</strong> <code>v4 missing:</code> followed by <em>Combined Text</em>; <strong>Stop and Output</strong> that text. (The <code>v4</code> tells Crate which version you have, so it can say when there's a newer one.)</li>
-        </ol>
-        <p>Songs are matched by title, artist and album, so the first run is worth checking in Music. If Shortcuts asks for permission to use your music library, allow it.</p>
-      </details>
     </div>
   </section>
 </div>
@@ -1015,7 +988,6 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
     $("copyBtn").disabled = !any; $("saveBtn").disabled = !any; $("shareBtn").disabled = !any; $("appliedBtn").disabled = !any;
     $("copyBtn").textContent = any && drafts.filter(changed).length > 1 ? `Copy script (${drafts.filter(changed).length} playlists)` : "Copy script";
     $("scriptOut").value = any ? buildScript() : "";
-    renderShortcutBtn();
     renderDrafts();
     fillPlaylists();
     renderChanges();
@@ -1549,9 +1521,8 @@ end exportLibrary
   }
   // A reload or closed tab inside the 300ms window shouldn't lose the last change.
   addEventListener("pagehide", () => { if (saveTimer) saveDraftsNow(); });
-  // One Crate tab at a time. Coming back from Shortcuts opens a new Safari tab (iOS gives no way to reuse the old
-  // one, and a page can't close tabs it didn't open), and two tabs editing at once would overwrite each other's
-  // saved edits. So a tab announces itself when it's used, and any other Crate tab steps aside until asked back.
+  // One Crate tab at a time: two tabs editing at once would overwrite each other's saved edits (and a page can't
+  // close tabs it didn't open). So a tab announces itself when it's used, and any other Crate tab steps aside until asked back.
   const tabId = Math.random().toString(36).slice(2);
   const tabs = "BroadcastChannel" in window ? new BroadcastChannel("crate-tabs") : null;
   const announceTab = () => { if (tabs && !staleTab) tabs.postMessage({ active: tabId }); };
@@ -1688,7 +1659,6 @@ end exportLibrary
     restoreDrafts().finally(() => {
       if (switchNote) status(($("status").textContent + " " + switchNote).trim());
       saving = true; scheduleSave();
-      if (shortcutReturn && !shortcutReturn.handled) { shortcutReturn.handled = true; finishShortcut(shortcutReturn); }
     });
   }
   $("forgetBtn").addEventListener("click", async () => {
@@ -1752,7 +1722,7 @@ end exportLibrary
   // ---------- songs added by hand ----------
   // A song bought on the phone (say) is in Music but not in the library file Crate loaded. It can be added from
   // Apple's catalog (iTunes Search API) or typed in, and is kept separately ("extras") with a made-up persistent ID.
-  // The shortcut finds songs by title, artist and album anyway; the Mac script does the same for these. When a
+  // The Mac script finds these by title, artist and album instead of persistent ID. When a
   // loaded library file has the same title, artist and album (ignoring capitals), Crate switches to that copy.
   let extras = [];
   const extraAlias = new Map();  // made-up pid -> real pid, for edits saved before the real song arrived
@@ -1882,132 +1852,9 @@ end exportLibrary
   });
   $("addSongBtn").addEventListener("click", () => openAddSong(""));
 
-  // ---------- Apple Music: add songs on this device with a Shortcut ----------
-  // Shortcuts can add songs to playlists and create playlists, but not remove songs or rename, so this path sends
-  // the additions of every playlist with changes; removals and renames stay pending for the Mac script or doing by
-  // hand in Music. Crate sends one flat list of songs, each naming its playlist (the first song of a playlist that
-  // doesn't exist yet also carries "create"), so the shortcut needs only one loop. It reports back the songs it
-  // couldn't find ("v4 missing:0,3", by position in that list); the rest are marked done.
-  // The "v4" is the shortcut's version. Bump SHORTCUT_VERSION with VERSION in tools/make_shortcut.py when the shortcut
-  // changes in a way Crate depends on; older copies (and those from before versions, which send none) are then
-  // asked to reinstall from SHORTCUT_INSTALL_URL.
-  const SHORTCUT_NAME = "Crate Add Songs";
-  const SHORTCUT_VERSION = 4;
-  // From version 4 the shortcut stops before adding anything when Crate needs a newer one: Crate sends "need_v2" …
-  // "need_vN" for the version N it needs, and a version-K shortcut stops if "need_v<K+1>" is present (a presence
-  // test, since Shortcuts won't compare dictionary values) and reports "vK outdated".
-  // An iCloud share link is a snapshot: share the new version from Shortcuts and replace this link (and the one in
-  // shortcut-setup.html) on each release.
-  const SHORTCUT_INSTALL_URL = "https://www.icloud.com/shortcuts/b9d2449743374c15b76de3f6917d53dc";  // version 4
-  const PENDING_KEY = "crate-playlist-builder:shortcut-pending";
-  function shortcutPlan() {
-    if (library.sample) return { ok: false, why: "Load your library first." };
-    const parts = [], leftover = [];
-    for (const d of drafts) {
-      if (!changed(d)) continue;
-      const name = d.name.trim() || "Untitled";
-      // Until a rename is applied, Music still knows the playlist by its old name.
-      const target = d.orig ? d.origName : name;
-      const removes = d.orig ? [...d.orig].filter(id => !d.ids.has(id)).length : 0;
-      const renamed = !!d.orig && isRenamed(d);
-      const adds = orderedIds(d.orig ? new Set([...d.ids].filter(id => !d.orig.has(id))) : d.ids);
-      if (adds.length) parts.push({ name, target, create: !d.orig, adds });
-      if (removes) leftover.push(`${removes} removal${removes === 1 ? "" : "s"} in “${name}”`);
-      if (renamed) leftover.push(`renaming “${d.origName}” to “${name}”`);
-    }
-    if (!parts.length) return { ok: false, why: leftover.length ? "Shortcuts can only add songs. Use the Mac script for removals and renames, or do them by hand in Music." : "", leftover };
-    return { ok: true, parts, leftover, total: parts.reduce((n, x) => n + x.adds.length, 0) };
-  }
-  function renderShortcutBtn() {
-    const plan = shortcutPlan();
-    $("shortcutBtn").disabled = !plan.ok;
-    $("shortcutBtn").textContent = !plan.ok ? "Add with Shortcuts"
-      : `Add ${plan.total} song${plan.total === 1 ? "" : "s"}${plan.parts.length > 1 ? ` to ${plan.parts.length} playlists` : ""} with Shortcuts`;
-    const where = plan.ok ? plan.parts.map(x => `${x.adds.length} to “${x.target}”${x.create ? " (new)" : ""}`).join(", ") : "";
-    $("shortcutHint").textContent = (!plan.ok ? (plan.why ? plan.why + " " : "")
-      : `Adds ${where}.` + (plan.leftover.length ? ` Shortcuts can only add, so ${plan.leftover.join(" and ")} will stay pending for the Mac script or doing by hand in Music.` : "") + " ");
-    const link = document.createElement("a");
-    link.href = "shortcut-setup.html"; link.textContent = "How to set up the shortcut";
-    $("shortcutHint").appendChild(link);
-  }
-  $("shortcutBtn").addEventListener("click", async () => {
-    const plan = shortcutPlan();
-    if (!plan.ok) return;
-    const token = Math.random().toString(36).slice(2, 10);
-    const songs = [], sent = [];
-    for (const x of plan.parts) x.adds.forEach((id, i) => {
-      const t = trackById.get(id);
-      // "create" is present only when the playlist must be made: the shortcut tests it with "has any value",
-      // because Shortcuts won't compare a dictionary value as text.
-      songs.push({ index: String(songs.length), playlist: x.target, ...(x.create && i === 0 ? { create: "yes" } : {}), title: t.name, artist: t.artist, album: t.album });
-      sent.push({ name: x.name, target: x.target, create: x.create, pid: t.pid });
-    });
-    try { localStorage.setItem(PENDING_KEY, JSON.stringify({ token, sent, at: Date.now() })); } catch (e) {}
-    await saveDraftsNow();  // the page reloads when Shortcuts sends you back, so save the edits first
-    const back = `${location.origin}${location.pathname}?crate_shortcut=${token}&outcome=`;
-    const enc = encodeURIComponent;  // Shortcuts doesn't read "+" as a space, so avoid URLSearchParams here
-    location.href = `shortcuts://x-callback-url/run-shortcut?name=${enc(SHORTCUT_NAME)}&input=text&text=${enc(JSON.stringify({ v: SHORTCUT_VERSION, ...needKeys(), songs }))}`
-      + `&x-success=${enc(back + "ok")}&x-cancel=${enc(back + "cancel")}&x-error=${enc(back + "error")}`;
-  });
-  function needKeys() {
-    const o = {};
-    for (let k = 2; k <= SHORTCUT_VERSION; k++) o[`need_v${k}`] = "yes";
-    return o;
-  }
-  // Shortcuts returns here with ?crate_shortcut=<token>&outcome=ok|cancel|error and, on success, result=<output>.
-  const shortcutReturn = (() => {
-    const q = new URLSearchParams(location.search);
-    if (!q.has("crate_shortcut")) return null;
-    history.replaceState(null, "", location.pathname);
-    return { token: q.get("crate_shortcut"), outcome: q.get("outcome"), result: q.get("result") };
-  })();
-  function finishShortcut(ret) {
-    let pending = null;
-    try { pending = JSON.parse(localStorage.getItem(PENDING_KEY) || "null"); localStorage.removeItem(PENDING_KEY); } catch (e) {}
-    if (!pending || pending.token !== ret.token || !pending.sent) return;
-    $("banner").hidden = false;
-    const updateLink = text => { const a = document.createElement("a"); a.href = SHORTCUT_INSTALL_URL; a.textContent = text; return a; };
-    if (ret.outcome !== "ok") {
-      if (ret.outcome === "cancel") { $("bannerText").textContent = "The shortcut was cancelled, so nothing was marked as added. Check the playlists in Music in case some songs went in."; return; }
-      $("bannerText").textContent = `The “${SHORTCUT_NAME}” shortcut stopped with an error, so nothing was marked as added (check the playlists in Music in case some songs went in). The usual cause is an out-of-date copy of the shortcut: `;
-      $("bannerText").append(updateLink(`get version ${SHORTCUT_VERSION}`), " (delete the old one first).");
-      return;
-    }
-    const v = /\bv(\d+)\b/.exec(ret.result || "");
-    const outdated = !v || Number(v[1]) < SHORTCUT_VERSION;
-    if (/\boutdated\b/.test(ret.result || "")) {  // the shortcut saw it was too old and stopped before adding
-      $("bannerText").textContent = `Nothing was added: your “${SHORTCUT_NAME}” shortcut is version ${v ? v[1] : "?"} and Crate needs version ${SHORTCUT_VERSION}. `;
-      $("bannerText").append(updateLink(`Get version ${SHORTCUT_VERSION}`), " (delete the old one first), then try again.");
-      return;
-    }
-    const m = /missing:([\d,\s]*)/.exec(ret.result || "");
-    const missing = new Set(m ? m[1].split(",").map(x => x.trim()).filter(Boolean).map(Number) : []);
-    const idOf = new Map(library.tracks.map(t => [t.pid, t.id]));
-    for (const [from, to] of extraAlias) if (idOf.has(to)) idOf.set(from, idOf.get(to));
-    const added = new Map(), missingNames = [];  // playlist name -> {target, create, ids}
-    pending.sent.forEach((x, i) => {
-      const id = idOf.get(x.pid); if (!id) return;
-      if (missing.has(i)) { const t = trackById.get(id); if (t) missingNames.push(`“${t.name}” (artist “${t.artist}”, album “${t.album}”)`); return; }
-      if (!added.has(x.name)) added.set(x.name, { target: x.target, create: x.create, ids: [] });
-      added.get(x.name).ids.push(id);
-    });
-    // What the shortcut added becomes part of each playlist's starting point; anything not found stays pending.
-    for (const [name, x] of added) {
-      const d = drafts.find(dd => (dd.name.trim() || "Untitled") === name); if (!d) continue;
-      d.orig = new Set([...(d.orig || []), ...x.ids]);
-      if (x.create) { d.origName = x.target; d.origPid = ""; }
-      d.origAt = Date.now();
-    }
-    refresh(); saveDraftsNow();
-    const total = [...added.values()].reduce((n, x) => n + x.ids.length, 0);
-    const left = shortcutPlan().leftover || [];
-    $("bannerText").textContent = `Shortcuts added ${total} song${total === 1 ? "" : "s"}`
-      + ([...added.values()].length ? ` (${[...added.values()].map(x => `${x.ids.length} to “${x.target}”`).join(", ")})` : "") + "."
-      + (missingNames.length ? ` It couldn't find ${missingNames.join(", ")} in this device's Music library; ${missingNames.length === 1 ? "that one stays" : "those stay"} pending.` : "")
-      + (left.length ? ` Still pending for the Mac script or doing by hand in Music: ${left.join(", ")}.` : "")
-      + (m ? "" : " (The shortcut didn't report back which songs it found, so check the playlists in Music.)");
-    if (outdated) $("bannerText").append(" Your “" + SHORTCUT_NAME + "” shortcut is out of date: ", updateLink(`get version ${SHORTCUT_VERSION}`), " (delete the old one first).");
-  }
+  // Adding songs with an iOS Shortcut was removed; clear what it left in this browser (and a stale return URL).
+  try { localStorage.removeItem("crate-playlist-builder:shortcut-pending"); } catch (e) {}
+  if (new URLSearchParams(location.search).has("crate_shortcut")) history.replaceState(null, "", location.pathname);
 
   // Spotify support was removed; clear what it stored in this browser.
   ["spotify:matches", "spotify:sent", "spotify:library", "spotify:drafts"].forEach(k => store.del(k));
