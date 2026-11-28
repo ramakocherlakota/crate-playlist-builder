@@ -259,6 +259,8 @@ aside h2 { font-family: var(--font-display); font-weight: 600; font-size: 1.2rem
 .btns button { flex: 1 1 auto; }
 .after-run { border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px; }
 .after-run p { margin: 0; }
+.after-run-choice { display: flex; flex-direction: column; gap: 8px; }
+.after-run-choice[hidden] { display: none; }
 /* iPhone/iPad-only wording (sending the script to the Mac). */
 body:not([data-ios]) .ios-only { display: none !important; }
 .status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
@@ -462,8 +464,12 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
         <label class="check"><input type="checkbox" id="exportAfter" checked> <span>Then save an updated <code>Library.xml</code> to iCloud Drive › Crate</span></label>
         <details id="scriptBox"><summary>Show the script</summary><textarea id="scriptOut" readonly aria-label="AppleScript"></textarea></details>
         <div class="after-run">
-          <p class="muted small"><strong>After the script has run,</strong> mark these changes as applied so Crate stops showing them as pending (loading the <code>Library.xml</code> the script saves does the same).</p>
+          <p class="muted small" id="appliedIntro"><strong>After the script has run,</strong> mark these changes as applied so Crate stops showing them as pending (loading the <code>Library.xml</code> the script saves does the same).</p>
           <div class="btns"><button type="button" id="appliedBtn">Mark as applied</button></div>
+          <div id="appliedChoice" class="after-run-choice" hidden>
+            <p class="muted small"><strong>After the script has run:</strong> it saved an updated <code>Library.xml</code> to iCloud Drive › Crate. Loading it is more accurate than marking: Crate sees exactly what the script did, and any song it couldn't find stays pending.</p>
+            <div class="btns"><button type="button" class="primary" id="loadUpdated">Load the updated Library.xml…</button><button type="button" id="justMark">Just mark as applied</button></div>
+          </div>
         </div>
       </div>
     </div>
@@ -649,6 +655,7 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
   function openPanel(id) {
     lastFocus = document.activeElement;
     $(id).hidden = false; document.body.style.overflow = "hidden";
+    if (id === "review") resetApplied();
     if (id === "review" || id === "changesPop") renderChanges();
     $(id).querySelector(".drawer-head [data-close]").focus();
   }
@@ -1454,23 +1461,39 @@ end exportLibrary
     try { await navigator.share({ files: [scriptFile()], title: "Playlist changes" }); status("Sent. Once it's on your Mac, double-click it and press Run. Then tap Mark as applied here."); }
     catch (e) { if (e && e.name !== "AbortError") status("Sharing didn't work here. Use Download script instead."); }
   });
+  // With "save an updated Library.xml" ticked, offer to load that file instead: it shows what the script actually
+  // did, so a song it couldn't find stays pending rather than being marked done.
+  function resetApplied() {
+    $("appliedChoice").hidden = true; $("appliedBtn").hidden = false; $("appliedIntro").hidden = false;
+    delete $("appliedBtn").dataset.confirm; $("appliedBtn").textContent = "Mark as applied";
+  }
+  $("loadUpdated").addEventListener("click", () => {
+    resetApplied(); closePanel("review");
+    status("Pick Library.xml in iCloud Drive › Crate.");
+    $("file").click();  // a page can't open a file itself, so this opens the picker
+  });
+  $("justMark").addEventListener("click", () => { resetApplied(); markApplied(); });
   $("appliedBtn").addEventListener("click", () => {
     const b = $("appliedBtn");
+    if ($("exportAfter").checked) { b.hidden = true; $("appliedIntro").hidden = true; $("appliedChoice").hidden = false; $("loadUpdated").focus(); return; }
     if (!b.dataset.confirm) {
       b.dataset.confirm = "1"; b.textContent = "Tap again: the script has run";
       setTimeout(() => { delete b.dataset.confirm; b.textContent = "Mark as applied"; }, 4000);
       return;
     }
     delete b.dataset.confirm; b.textContent = "Mark as applied";
+    markApplied();
+  });
+  function markApplied() {
     checkpoint("mark as applied");
     const n = drafts.filter(changed).length;
     for (const d of drafts) if (changed(d)) {
       d.orig = new Set(d.ids); d.origName = d.name.trim() || "Untitled"; d.origAt = Date.now();
     }
-    b.classList.remove("primary");
+    $("appliedBtn").classList.remove("primary");
     refresh(); closePanel("review");
     status(`Marked ${n} playlist${n === 1 ? "" : "s"} as applied. New edits will start from here.`);
-  });
+  }
   $("plName").addEventListener("input", () => { checkpoint(`rename “${drafts[active].name.trim() || "Untitled"}”`, "rename:" + active); drafts[active].name = $("plName").value; refresh(); });
 
   // Whether scripts end by saving a fresh Library.xml to iCloud Drive (remembered in this browser).
@@ -1595,6 +1618,7 @@ end exportLibrary
     const toIds = pids => new Set(pids.map(p => idOf.get(p) || (missing++, null)).filter(Boolean));
     const pidOfId = new Map(library.tracks.map(t => [t.id, t.pid]));
     let outside = 0;  // songs added or removed elsewhere (the Music app, another device) and picked up
+    let applied = 0;  // your own edits that the loaded file shows as done
     drafts = saved.drafts.map(d => {
       // A hand-added song that's now in the library file: its saved ticks move to the real copy.
       const real = p => extraAlias.get(p) || p;
@@ -1612,7 +1636,9 @@ end exportLibrary
             // playlist as it is now, so songs changed elsewhere aren't mistaken for your own additions or removals.
             const before = new Set(d.origPids), mine = new Set(d.pids), now = new Set(newOrig);
             const myAdds = d.pids.filter(p => !before.has(p)), myRemoves = new Set(d.origPids.filter(p => !mine.has(p)));
-            outside += newOrig.filter(p => !before.has(p)).length + d.origPids.filter(p => !now.has(p)).length;
+            // Your own edits that are now in the file were applied (by the script, say); anything else changed elsewhere.
+            outside += newOrig.filter(p => !before.has(p) && !mine.has(p)).length + d.origPids.filter(p => !now.has(p) && mine.has(p)).length;
+            applied += myAdds.filter(p => now.has(p)).length + [...myRemoves].filter(p => !now.has(p)).length;
             ids = toIds(newOrig.filter(p => !myRemoves.has(p)).concat(myAdds));
           }
           orig = new Set(pl.ids); origName = pl.name; origPid = pl.pid || origPid; origAt = library.loadedAt || 0;
@@ -1626,6 +1652,7 @@ end exportLibrary
     render();
     const n = drafts.length;
     status(`Restored ${n} playlist${n === 1 ? "" : "s"} you were editing.`
+      + (applied ? ` ${applied === 1 ? "1 change you made is" : `${applied} changes you made are`} now in Music, so ${applied === 1 ? "it's" : "they're"} no longer pending.` : "")
       + (outside ? ` Picked up ${outside} song change${outside === 1 ? "" : "s"} made outside Crate; your own edits are kept on top.` : "")
       + (missing ? ` ${missing} song${missing === 1 ? " isn't" : "s aren't"} in this library file and ${missing === 1 ? "was" : "were"} left out.` : ""));
     return n;
@@ -1661,6 +1688,7 @@ end exportLibrary
   // ---------- loading ----------
   function loadLibrary(lib, fileName, opts = {}) {
     saving = false;
+    $("appliedBtn").classList.remove("primary");
     const switched = lib.sample ? [] : mergeExtras(lib);
     undoStack.length = 0; renderUndo();  // snapshots refer to the previous library's songs
     library = lib; openArtists.clear(); openAlbums.clear();

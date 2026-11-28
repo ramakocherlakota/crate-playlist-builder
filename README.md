@@ -47,7 +47,7 @@ Anything already done is skipped, so scripts made on different devices can be ru
 - Loading a newer library keeps your unapplied edits on top of any changes made elsewhere.
 - **Review & apply** lists exactly which songs each playlist will gain or lose, with a per-song Undo.
 - The tree's **Changes** filter highlights those songs in place.
-- After the script has run, **Mark as applied** (in the Mac card, under the script buttons; it becomes the highlighted button once you've copied, downloaded or shared the script) resets the change counts, so the next script only carries newer edits. Loading the `Library.xml` the script saves does the same.
+- After the script has run, **Mark as applied** (in the Mac card, under the script buttons; it becomes the highlighted button once you've copied, downloaded or shared the script) resets the change counts, so the next script only carries newer edits. With **save an updated Library.xml** ticked, it first offers to load that file instead (opening the file picker), which is more accurate: Crate sees exactly what the script did, says how many of your changes are now in Music, and anything the script couldn't find stays pending.
 
 ### One live tab
 
