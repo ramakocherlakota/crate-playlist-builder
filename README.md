@@ -8,7 +8,7 @@ Live at **https://crate.ramakocherlakota.net**
 
 ### The screen
 
-The screen is a playlist list on the left and the open playlist on the right. Rename the playlist in place, search or filter the tree (**All songs / In playlist / Changes**), and tick songs. Search ignores capitals, accents and punctuation, so "ymca" finds "Y.M.C.A." and "beyonce" finds "Beyoncé".
+The screen is a playlist list on the left and the open playlist on the right. Rename the playlist in place, search or filter the tree (**All songs / In playlist / Changes**), and tick songs. Search ignores capitals, accents and punctuation, so "ymca" finds "Y.M.C.A." and "beyonce" finds "Beyoncé". A ✕ in the box clears it, and the search isn't remembered between visits (the View settings and open folders are).
 
 Along the top:
 
@@ -23,11 +23,12 @@ On a phone, the playlist list and the playlist being edited are separate screens
 ### The workflow
 
 1. In Music on a Mac: **File → Library → Export Library…** and save the XML.
-2. Load it on the page (or drag it on). Everything runs in your browser; nothing is uploaded. The library, your edits and your view settings are remembered in this browser (IndexedDB and localStorage) until you choose **Forget this library**.
+2. Load it on the page (or drag it on). Everything runs in your browser; nothing is uploaded. The library, your edits and your View settings are remembered in this browser (IndexedDB and localStorage) until you choose **Forget this library**.
 3. Tick artists, albums or songs. Open any number of existing playlists (or start new ones) and switch between them; each keeps its own changes. Press ♪ next to a song to hear Apple's 30-second preview.
 4. Open **Review & apply**. It lists exactly which songs each playlist will gain or lose, each with Undo. Under **Apply in Music**, get the generated AppleScript: **Copy script** or **Download script** on the Mac, or **Share script** (the main button on an iPhone/iPad) to AirDrop it to the Mac. Run it in Script Editor. One script covers every playlist you changed.
 5. After the script has run, tell Crate, with **Mark as applied** under the script buttons. It becomes the highlighted button once you've copied, downloaded or shared the script.
    - With **Then save an updated Library.xml to iCloud Drive › Crate** ticked (the default), it offers **Load the updated Library.xml…** (opening the file picker) or **Just mark as applied**. Loading is more accurate: Crate sees exactly what the script did and says how many of your changes are now in Music, and anything the script couldn't do stays pending.
+   - If a loaded `Library.xml` was saved before the script was made (iCloud Drive on another device can still hold the previous copy for a while), Crate says so and offers **Load it again…**, since that file can't show what the script did.
    - With the box unticked, Mark as applied asks you to tap again to confirm, then clears the pending changes, so the next script only carries newer edits.
 
 ### What the script does
@@ -46,6 +47,7 @@ It finishes with a dialog listing, for each playlist, how many songs were added 
 
 - **Undo** reverses the last change: ticks, renames, adding a song by hand, opening or closing a playlist, or Mark as applied.
 - Loading a newer library file keeps your unapplied edits on top of any changes made elsewhere (in the Music app, or by a script). Your edits that the file shows as done are no longer pending, and Crate says so.
+- A playlist started in Crate is connected to the real one once a loaded file has a playlist of that name (the one the script created, or an existing one the script added to).
 - The tree's **Changes** filter highlights added and removed songs in place.
 
 ### Songs that aren't in the library file yet

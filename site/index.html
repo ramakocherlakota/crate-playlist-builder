@@ -160,7 +160,11 @@ kbd, code { font-family: var(--font-mono); font-size: 0.9em; background: var(--h
 @media (max-width: 860px) { .main { grid-template-columns: minmax(0, 1fr); } }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px; border-bottom: 1px solid var(--line); align-items: center; }
-.toolbar input[type="search"] { flex: 1 1 200px; min-width: 0; }
+.toolbar .search-wrap { flex: 1 1 200px; min-width: 0; position: relative; display: flex; }
+.toolbar .search-wrap input { flex: 1; min-width: 0; padding-right: 36px; }
+.search-clear { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: var(--line); color: var(--fg); font-size: 12px; line-height: 1; display: grid; place-items: center; cursor: pointer; }
+.search-clear[hidden] { display: none; }
+#search::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 input[type="search"], input[type="text"], select {
   font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px;
 }
@@ -366,7 +370,7 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
       </div>
       <div class="status" id="status" role="status"></div>
       <div class="toolbar">
-        <input type="search" id="search" placeholder="Search artists, albums, songs" aria-label="Search">
+        <span class="search-wrap"><input type="search" id="search" placeholder="Search artists, albums, songs" aria-label="Search"><button type="button" id="searchClear" class="search-clear" aria-label="Clear search" hidden>✕</button></span>
         <div class="seg" role="group" aria-label="Show">
           <button type="button" data-filter="all" aria-pressed="true">All songs</button>
           <button type="button" data-filter="in" aria-pressed="false">In playlist</button>
@@ -899,6 +903,7 @@ textarea { width: 100%; height: 160px; font-family: var(--font-mono); font-size:
   const foldCache = new WeakMap();
   const folded = o => { let f = foldCache.get(o); if (f === undefined) foldCache.set(o, f = fold(o.name)); return f; };
   function render() {
+    $("searchClear").hidden = !$("search").value;
     const raw = $("search").value.trim();
     const q = fold(raw) || raw.toLowerCase();
     const tree = $("tree");
@@ -1419,6 +1424,7 @@ end exportLibrary
   };
   $("copyBtn").addEventListener("click", () => {
     $("appliedBtn").classList.add("primary");
+    try { localStorage.setItem(SCRIPT_AT_KEY, String(Date.now())); } catch (e) {}
     const text = buildScript();
     const fallback = () => { const d = $("scriptBox"); d.open = true; const ta = $("scriptOut"); ta.focus(); ta.select(); status("Copying was blocked here. The script is selected below: press ⌘C."); };
     try {
@@ -1432,6 +1438,7 @@ end exportLibrary
   $("saveBtn").hidden = false;
   $("saveBtn").addEventListener("click", () => {
     $("appliedBtn").classList.add("primary");
+    try { localStorage.setItem(SCRIPT_AT_KEY, String(Date.now())); } catch (e) {}
     const file = scriptFile();
     const url = URL.createObjectURL(file);
     const a = document.createElement("a");
@@ -1458,6 +1465,7 @@ end exportLibrary
   } catch (e) {}
   $("shareBtn").addEventListener("click", async () => {
     $("appliedBtn").classList.add("primary");
+    try { localStorage.setItem(SCRIPT_AT_KEY, String(Date.now())); } catch (e) {}
     try { await navigator.share({ files: [scriptFile()], title: "Playlist changes" }); status("Sent. Once it's on your Mac, double-click it and press Run. Then tap Mark as applied here."); }
     catch (e) { if (e && e.name !== "AbortError") status("Sharing didn't work here. Use Download script instead."); }
   });
@@ -1506,6 +1514,7 @@ end exportLibrary
   // ---------- controls ----------
   let searchTimer;
   $("search").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 160); });
+  $("searchClear").addEventListener("click", () => { $("search").value = ""; render(); $("search").focus(); });
   let treeFilter = "all";
   function setTreeFilter(f) {
     treeFilter = f;
@@ -1625,7 +1634,17 @@ end exportLibrary
       d = { ...d, pids: (d.pids || []).map(real), origPids: d.origPids ? d.origPids.map(real) : d.origPids };
       let ids = null, orig = null;
       let origName = d.origName, origPid = d.origPid || "", origAt = d.origAt || 0;
-      if (origName != null) {
+      // A playlist started in Crate becomes a real one once a script creates it (or adds to one of the same name, as
+      // the script does). When the loaded file has it, use that as the starting point: the script only ever adds to
+      // a new playlist, so its songs plus yours are the playlist now, and what's already there is no longer pending.
+      const fresh = origName == null && library.playlists.find(p => !p.smart && p.name === (d.name.trim() || "Untitled"));
+      if (fresh) {
+        const now = new Set(fresh.ids.map(id => pidOfId.get(id)).filter(Boolean));
+        applied += (d.pids || []).filter(p => now.has(p)).length;
+        orig = new Set(fresh.ids); origName = fresh.name; origPid = fresh.pid || ""; origAt = library.loadedAt || 0;
+        ids = new Set([...orig, ...toIds(d.pids)]);
+      }
+      else if (origName != null) {
         // A library loaded after this draft's starting point is the newer truth (e.g. after running a script);
         // otherwise keep the saved starting point, which "Mark as applied" may have moved forward.
         const pl = library.playlists.find(p => !p.smart && ((origPid && p.pid === origPid) || p.name === origName));
@@ -1660,11 +1679,12 @@ end exportLibrary
 
   // View settings (search, toggles, open folders) are small, so they live in localStorage.
   const VIEW_KEY = "crate-playlist-builder:view";
+  const SCRIPT_AT_KEY = "crate-playlist-builder:scriptAt";  // when a script was last copied, downloaded or shared
   function saveView() {
     if (library.sample) return;
     try {
       localStorage.setItem(VIEW_KEY, JSON.stringify({
-        search: $("search").value, byAlbumArtist: $("byAlbumArtist").checked, treeFilter,
+        byAlbumArtist: $("byAlbumArtist").checked, treeFilter,
         ignoreSort: $("ignoreSort").checked, albumOrder: $("orderYear").checked ? "year" : "az",
         openArtists: [...openArtists], openAlbums: [...openAlbums],
       }));
@@ -1674,7 +1694,6 @@ end exportLibrary
     let v = null;
     try { v = JSON.parse(localStorage.getItem(VIEW_KEY) || "null"); } catch (e) {}
     if (!v) return;
-    $("search").value = v.search || "";
     $("byAlbumArtist").checked = v.byAlbumArtist !== false;
     treeFilter = ["all", "in", "changes"].includes(v.treeFilter) ? v.treeFilter : v.onlyChecked ? "in" : "all";
     document.querySelectorAll(".seg button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.filter === treeFilter)));
@@ -1686,6 +1705,17 @@ end exportLibrary
 
 
   // ---------- loading ----------
+  // iCloud Drive on another device can still hold the previous Library.xml for a while after the script saves a
+  // new one. If the loaded file predates the last script and edits are still pending, say so.
+  function warnIfStale(fileTime) {
+    let scriptAt = 0;
+    try { scriptAt = Number(localStorage.getItem(SCRIPT_AT_KEY)) || 0; } catch (e) {}
+    if (!fileTime || !scriptAt || fileTime >= scriptAt || !drafts.some(changed)) return;
+    const at = t => new Date(t).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    $("bannerText").textContent = `This Library.xml was saved ${at(fileTime)}, before you made the script (${at(scriptAt)}), so it doesn't include what the script did, and your changes are still pending. iCloud Drive may not have brought the new copy over yet: open it in the Files app (iCloud Drive › Crate) so it downloads, then load it again.`;
+    $("bannerLoad").textContent = "Load it again…"; $("bannerLoad").hidden = false;
+    $("banner").hidden = false;
+  }
   function loadLibrary(lib, fileName, opts = {}) {
     saving = false;
     $("appliedBtn").classList.remove("primary");
@@ -1732,6 +1762,7 @@ end exportLibrary
     // unapplied edits remain pending and there's nothing to ask about.
     restoreDrafts().finally(() => {
       if (switchNote) status(($("status").textContent + " " + switchNote).trim());
+      warnIfStale(opts.fileTime);
       saving = true; scheduleSave();
     });
   }
@@ -1761,7 +1792,7 @@ end exportLibrary
     const r = new FileReader();
     r.onload = () => {
       setTimeout(() => {
-        try { const lib = parseLibrary(r.result); lib.loadedAt = Date.now(); loadLibrary(lib, file.name); }
+        try { const lib = parseLibrary(r.result); lib.loadedAt = Date.now(); loadLibrary(lib, file.name, { fileTime: file.lastModified || 0 }); }
         catch (err) { $("bannerText").textContent = err.message; }
       }, 20);
     };
